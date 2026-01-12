@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live: Filter Diri Saya</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 0;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            background-color: #2c3e50; 
+            color: white;
+        }
+
+        .sidebar {
+            width: 30%;
+            background-color: #34495e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .sidebar h1 { 
+            font-size: 2.5rem; color: #f1c40f; text-align: center; 
+            margin: 0 0 15px 0; line-height: 1.1; 
+            text-transform: uppercase; letter-spacing: 2px;
+        }
+        
+        .sidebar p { text-align: center; color: #bdc3c7; margin-bottom: 40px; font-size: 1.1rem; }
+        
+        .qr-frame { 
+            background: white; padding: 15px; border-radius: 15px; 
+            margin-bottom: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .qr-frame img { width: 250px; height: 250px; display: block; }
+        
+        .step-box { 
+            background: rgba(255,255,255,0.1); padding: 20px; 
+            border-radius: 10px; width: 90%; font-size: 1rem; line-height: 1.6;
+        }
+        .step-box li { margin-bottom: 10px; }
+
+        .main-content {
+            width: 70%;
+            display: flex;
+            flex-direction: column;
+            background-color: #2c3e50;
+            position: relative;
+        }
+
+        .header-status {
+            padding: 20px 30px;
+            background: #34495e;
+            border-bottom: 1px solid #7f8c8d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            color: #bdc3c7;
+            font-size: 1rem;
+        }
+
+        .card-container {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 25px;
+            align-content: start;
+            scroll-behavior: smooth;
+        }
+
+        .card {
+            background: #ecf0f1;
+            border-left: 8px solid #e74c3c; 
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-confession { font-size: 1.3rem; font-weight: 700; color: #c0392b; line-height: 1.4; }
+        .card-reason { font-size: 1rem; color: #576574; font-style: italic; padding-bottom: 10px; border-bottom: 1px dashed #bdc3c7; }
+        .card-reason::before { content: "Sebab: "; font-weight: bold; font-style: normal; color: #7f8c8d; }
+        .card-sender { font-size: 0.9rem; text-align: right; color: #2980b9; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 5px; }
+        .card-sender::before { content: "- "; }
+
+        @keyframes popIn { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        
+        .badge { padding: 5px 12px; border-radius: 15px; color: white; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; }
+        .bg-green { background-color: #27ae60; } 
+        .bg-red { background-color: #c0392b; }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h1>FILTER<br>DIRI SAYA</h1>
+        <p>Refleksi Jujur & Tanpa Nama</p>
+        
+        <div class="qr-frame">
+            <img id="qrImage" src="" alt="Loading QR...">
+        </div>
+        
+        <div class="step-box">
+            <strong>Langkah:</strong>
+            <ol>
+                <li>Imbas kod di atas.</li>
+                <li>Tulis <b>Bias/Andaian</b> anda.</li>
+                <li>Tulis <b>Kenapa</b> (Punca).</li>
+                <li>Hantar & Lihat Watak Anda!</li>
+            </ol>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="header-status">
+            <span id="countDisplay">Jumlah Pengakuan: 0</span>
+            <span id="connectionBadge" class="badge bg-red">Menghubungkan...</span>
+        </div>
+        <div class="card-container" id="board"></div>
+    </div>
+
+    <script>
+        // CONFIG
+        const googleFormLink = 'https://forms.gle/rL1dpiEEoA2J2TXX8'; 
+        const scriptUrl = 'https://script.google.com/macros/s/AKfycby8RV7xgVRRtROvhlDsAq92LjlZxSl9Chmxmlz_2NtymFeIaH4iUcs09ExcRLwjnzm3/exec';
+
+        // === SENARAI 50 WATAK LUCU ===
+        const baseCharacters = [
+            "Black Panther dari Wakanda", "Cinderella dari Disneyland", "Ironman dari Bengkel Besi",
+            "Thor si Tukang Rumah", "Batman dari Gua Kelam", "Spiderman dari Kampung Baru",
+            "Hulk dari Gym Rakyat", "Elsa dari Peti Ais", "Upin dari Tadika Mesra",
+            "Kak Limah dari Hutan", "Ultraman dari Planet M78", "Spongebob dari Laut Dalam",
+            "Doraemon dari Laci Meja", "Mak Cik Kiah Goreng Pisang", "Mat Kilau dari Pawagam",
+            "Zombie Kampung Pisang", "Puteri Gunung Ledang", "Hang Tuah 5 Bersaudara",
+            "Naruto dari Kedai Ramen", "Harry Potter Bawah Tangga", "Minion Suka Pisang",
+            "Power Rangers Tak Cukup Member", "Godzilla Tengah Diet", "Cicakman dari Metrofulus",
+            "Keluang Man dari Tampoi", "Raja Bersiong Sakit Gigi", "Bawang Putih Bawang Merah",
+            "Si Tanggang Anak Derhaka", "Nujum Pak Belalang", "Laksamana Do Re Mi",
+            "Pendekar Bujang Lapok", "Anak Mami Jarum", "Mechamato", "Ejen Ali",
+            "BoBoiBoy Kuasa Tiga", "Papa Zola Kebenaran", "Pocong Lompat Jauh",
+            "Toyol Suka Coklat", "Pontianak Harum Sundal", "Jibam", "Usop Sontorian",
+            "Badang Makan Muntah", "Sang Kancil Bijak", "Pak Pandir Lurus Bendul",
+            "Lebai Malang", "Optimus Prime Lori Kontena", "Kung Fu Panda", "Shrek Hijau",
+            "Garfield Malas Isnin", "Pikachu Kejutan Elektrik"
+        ];
+
+        // LOGIK 'SHUFFLE BAG' (Elak Repeat)
+        let characterBag = [];
+
+        function getUniqueCharacter() {
+            // Kalau beg kosong, isi semula & kocok
+            if (characterBag.length === 0) {
+                characterBag = [...baseCharacters]; // Copy senarai asal
+                // Kocok (Fisher-Yates Shuffle)
+                for (let i = characterBag.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [characterBag[i], characterBag[j]] = [characterBag[j], characterBag[i]];
+                }
+            }
+            // Ambil satu dari beg
+            return characterBag.pop();
+        }
+
+        let seenRows = 0;
+        const board = document.getElementById('board');
+        const statusBadge = document.getElementById('connectionBadge');
+        const countDisplay = document.getElementById('countDisplay');
+
+        function generateQR() {
+            const url = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(googleFormLink)}`;
+            document.getElementById('qrImage').src = url;
+        }
+
+        function fetchData() {
+            fetch(scriptUrl)
+                .then(response => response.json())
+                .then(data => {
+                    updateStatus(true);
+                    updateBoard(data);
+                })
+                .catch(error => {
+                    console.error("Error:", error);
+                    updateStatus(false);
+                });
+        }
+
+        function updateBoard(answers) {
+            countDisplay.innerText = `Jumlah Pengakuan: ${answers.length}`;
+            
+            if (answers.length > seenRows) {
+                for (let i = seenRows; i < answers.length; i++) {
+                    createCard(answers[i]);
+                }
+                seenRows = answers.length;
+                setTimeout(() => { board.scrollTop = board.scrollHeight; }, 300);
+            }
+        }
+
+        function createCard(item) {
+            const div = document.createElement('div');
+            div.className = 'card';
+            
+            let confessionText = "Tiada data";
+            let reasonText = "";
+
+            if (typeof item === 'object' && item !== null) {
+                if(item.confession) {
+                    confessionText = item.confession;
+                    reasonText = item.reason || "";
+                } else if (Array.isArray(item)) {
+                    confessionText = item[0];
+                    reasonText = item[1] || "";
+                }
+            } else {
+                confessionText = item;
+            }
+
+            // Guna fungsi unik
+            const randomChar = getUniqueCharacter();
+
+            div.innerHTML = `
+                <div class="card-confession">"${confessionText}"</div>
+                ${reasonText ? `<div class="card-reason">${reasonText}</div>` : ''}
+                <div class="card-sender">${randomChar}</div>
+            `;
+            board.appendChild(div);
+        }
+
+        function updateStatus(isOnline) {
+            if (isOnline) {
+                statusBadge.className = 'badge bg-green';
+                statusBadge.innerText = '🟢 Live';
+            } else {
+                statusBadge.className = 'badge bg-red';
+                statusBadge.innerText = '🔴 Offline';
+            }
+        }
+
+        generateQR();
+        fetchData();
+        setInterval(fetchData, 3000); 
+
+    </script>
+</body>
+</html>
